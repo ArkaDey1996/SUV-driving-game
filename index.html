@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Drive SUV</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0f16;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#eef2f7;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;display:block}
+.hidden{display:none!important}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(15,22,34,.82),rgba(5,8,12,.96));z-index:20}
+#card{max-width:640px;padding:30px 36px;background:#121a26;border:1px solid #243247;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#card h1{margin:0 0 4px;font-size:28px;letter-spacing:.3px}#card p{margin:6px 0 14px;color:#9fb0c6}
+.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 14px;font-size:14px;margin:12px 0 18px}
+.keys b{background:#1f2c3f;border:1px solid #34475f;border-radius:5px;padding:1px 8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;text-align:center;min-width:28px}
+#go{font-size:18px;padding:12px 28px;border:0;border-radius:9px;background:#e8452c;color:#fff;font-weight:600;cursor:pointer}
+#go:disabled{background:#3b4658;cursor:wait}#go:hover:not(:disabled){background:#ff5a3f}
+#loading{margin:8px 0;color:#9fb0c6}
+.small{font-size:12.5px;color:#7e90a8;margin-top:14px}
+/* HUD */
+#hudL{position:fixed;left:18px;bottom:18px;display:flex;gap:14px;align-items:flex-end;z-index:5;pointer-events:none}
+#speedo{background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:10px 18px;text-align:center;min-width:128px;backdrop-filter:blur(4px)}
+#spd{font-size:54px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}#speedo small{color:#9fb0c6;font-size:12px;letter-spacing:1px}
+#gear{display:inline-block;margin-left:6px;color:#ffb347;font-weight:700}
+#ind{display:flex;gap:7px;justify-content:center;margin-top:7px;font-size:16px}
+#ind span{opacity:.22;transition:opacity .08s}#ind span.on{opacity:1;color:#7dff9b}#ind span.red{opacity:1;color:#ff5a4d}
+#bars{background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 14px;width:200px;backdrop-filter:blur(4px)}
+.bar{height:9px;background:#1b2535;border-radius:5px;overflow:hidden;margin:3px 0 8px}.bar i{display:block;height:100%;background:#4fd37b;width:50%}
+#dmgBar{background:#ff7a45}#fuelBar{background:#ffcf4a}#fuelBar.low{background:#ff3b3b}
+.row{display:flex;justify-content:space-between;font-size:12px;color:#aab8cc;align-items:center}#fIc{font-size:14px;opacity:.5}#fIc.on{opacity:1;color:#ff3b3b;text-shadow:0 0 8px #f00}#fIc.off{opacity:.15;color:#ff3b3b}
+#top{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:5;pointer-events:none}
+.pill{background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 16px;font-size:15px;backdrop-filter:blur(4px)}
+#pts{font-weight:700;color:#ffd35a;font-variant-numeric:tabular-nums}
+#alert{position:fixed;top:68px;left:50%;transform:translateX(-50%);padding:9px 22px;border-radius:10px;font-weight:700;letter-spacing:.5px;z-index:6;pointer-events:none}
+#alert.warn{background:rgba(190,30,30,.85)}#alert.police{background:rgba(20,70,200,.88)}#alert.info{background:rgba(20,30,48,.8);font-weight:500}
+#garage{position:fixed;top:112px;left:50%;transform:translateX(-50%);background:rgba(20,120,60,.85);padding:8px 18px;border-radius:10px;z-index:6;pointer-events:none}
+#toasts{position:fixed;right:18px;top:70px;width:270px;display:flex;flex-direction:column;gap:6px;z-index:6;pointer-events:none}
+.toast{padding:8px 12px;border-radius:8px;font-size:14px;background:rgba(20,30,48,.85);border-left:4px solid #6aa7ff;animation:in .2s;transition:opacity .5s}
+.toast.good{border-color:#4fd37b}.toast.bad{border-color:#ff5a4d}.toast.out{opacity:0}@keyframes in{from{transform:translateX(30px);opacity:0}}
+#mini{position:fixed;right:18px;bottom:18px;width:170px;height:170px;border-radius:14px;background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.12);z-index:5;pointer-events:none}
+body.nomini #mini{display:none}
+#fps{position:fixed;left:10px;top:8px;font-size:11px;color:#8fa2ba;z-index:5}
+.mir{position:fixed;display:none;border:5px solid #0a0c10;border-radius:10px;box-shadow:0 0 0 2px #2a3342,inset 0 0 12px rgba(0,0,0,.5);z-index:4;pointer-events:none}
+#wiper{position:fixed;left:50%;bottom:30%;width:2px;height:0;z-index:3;pointer-events:none;display:none}
+#wiper.on{display:block}#wiper i{position:absolute;left:0;bottom:0;width:4px;height:36vh;background:#0a0a0a;border-radius:3px;transform-origin:50% 100%;animation:wipe 1.1s ease-in-out infinite alternate}
+@keyframes wipe{from{transform:rotate(-62deg)}to{transform:rotate(62deg)}}
+#help{position:fixed;left:18px;top:34px;background:rgba(8,12,18,.85);padding:12px 16px;border-radius:10px;z-index:7;font-size:13px;line-height:1.7}
+.credit{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);font-size:11px;color:#6d7f98;z-index:3;pointer-events:none}
+
+#menuBtn{position:fixed;right:14px;top:12px;z-index:9;width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(8,12,18,.7);color:#fff;font-size:22px;cursor:pointer}
+#pause,#end{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(4,7,12,.78)}
+.card2{min-width:280px;max-width:92vw;padding:24px 28px;background:#121a26;border:1px solid #243247;border-radius:14px;text-align:center;display:flex;flex-direction:column;gap:10px}
+.card2 h2{margin:0 0 6px}.card2 button,#go{font-size:16px;padding:11px 20px;border:0;border-radius:9px;background:#2a3b55;color:#fff;font-weight:600;cursor:pointer}
+.card2 button:hover{background:#38507a}.card2 button.danger{background:#b3321f}.card2 button.danger:hover{background:#d4402a}
+#stats{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px;text-align:left}#stats div{display:flex;justify-content:space-between;gap:30px;border-bottom:1px solid #24334a;padding:4px 0}#stats b{color:#ffd35a}
+#touch{display:none;position:fixed;inset:0;z-index:8;pointer-events:none}
+body.touch #touch{display:block}#touch button{pointer-events:auto;touch-action:none;border:1px solid rgba(255,255,255,.28);background:rgba(10,16,26,.55);color:#fff;border-radius:14px;font-weight:700;backdrop-filter:blur(3px);-webkit-tap-highlight-color:transparent}
+#touch button.act{background:rgba(255,255,255,.35)}
+#touch .pad{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:12px}
+#touch .left{left:max(14px,env(safe-area-inset-left))}#touch .right{right:max(14px,env(safe-area-inset-right));flex-direction:column}
+#touch .big{width:86px;height:86px;font-size:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}#touch .big small{font-size:10px;letter-spacing:1px;margin-top:2px}
+#touch .gas{background:rgba(30,140,70,.55)}#touch .brk{background:rgba(190,45,35,.55)}
+#touch .mid{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(5,56px);gap:6px}
+#touch .mid button{height:40px;font-size:10px;line-height:1.1;padding:0}
+@media (orientation:portrait){#touch .mid{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 190px)}}
+body.touch #hudL{left:8px;top:8px;bottom:auto;transform:scale(.6);transform-origin:top left}
+body.touch #top{top:6px;left:60%;transform:translateX(-50%) scale(.85)}
+body.touch #mini{width:90px;height:90px;right:8px;bottom:auto;top:60px}
+body.touch #toasts{top:156px;right:8px;width:200px}body.touch .toast{font-size:12px;padding:5px 8px}
+body.touch #alert{top:50px;font-size:13px;padding:6px 14px}body.touch #fps,body.touch #help{display:none}
+body.touch #garage{top:90px;font-size:13px}
+@media (max-width:700px){#card{padding:18px 20px;margin:10px}.keys{display:none}.desk{display:none}}
+body:not(.touch) .tchint{display:none}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="fps"></div>
+<div id="top"><div class="pill">⭐ <span id="pts">1000</span></div><div class="pill"><span id="clock">09:00</span> · <span id="wx">Sunny</span></div></div>
+<div id="alert" class="hidden"></div><div id="garage" class="hidden"></div>
+<div id="toasts"></div>
+<div id="hudL">
+  <div id="speedo"><span id="spd">0</span><small> km/h</small><span id="gear">P</span>
+    <div id="ind"><span id="iEng">ENG</span><span id="iHb">⛔HB</span><span id="iLt">💡</span><span id="iL">◀</span><span id="iR">▶</span><span id="iWp">WIP</span></div></div>
+  <div id="bars"><div class="row"><span>Fuel <span id="fIc">⛽</span></span><span id="fuelTxt">65%</span></div><div class="bar"><i id="fuelBar"></i></div>
+    <div class="row"><span>Damage</span><span id="dmgTxt">0%</span></div><div class="bar"><i id="dmgBar" style="width:0"></i></div></div>
+</div>
+<canvas id="mini" width="170" height="170"></canvas>
+<button id="menuBtn" title="Menu (Esc)">☰</button>
+<div id="touch">
+ <div class="pad left"><button data-hold="KeyA" class="big">◀</button><button data-hold="KeyD" class="big">▶</button></div>
+ <div class="pad right"><button data-hold="KeyW" class="big gas">▲<small>GAS</small></button><button data-hold="KeyS" class="big brk">▼<small>BRAKE</small></button></div>
+ <div class="mid"><button data-tap="KeyE">ENGINE</button><button data-tap="KeyB">HAND<br>BRAKE</button><button data-tap="KeyL">LIGHTS</button><button data-hold="KeyH">HORN</button><button data-tap="KeyC">CAMERA</button>
+  <button data-tap="BracketLeft">◀<br>INDIC</button><button data-tap="BracketRight">INDIC<br>▶</button><button data-tap="KeyP">WIPER</button><button data-tap="KeyR">RESET<br>CAR</button><button data-tap="KeyM">MAP</button></div>
+</div>
+<div id="pause" class="hidden"><div class="card2"><h2>Paused</h2><button id="resume">Resume</button><button id="gfx">Graphics: High</button><button id="fsBtn">Fullscreen</button><button id="endBtn" class="danger">End game</button></div></div>
+<div id="end" class="hidden"><div class="card2"><h2>Game over – thanks for playing!</h2><div id="stats"></div><button id="again">Play again</button></div></div>
+<div class="mir" id="mirL"></div><div class="mir" id="mirR"></div>
+<div id="wiper"><i></i></div>
+<div id="help" class="hidden"><b>Controls</b><br>W / S – accelerate / brake &amp; reverse &nbsp; A / D – steer<br>E engine · B handbrake · H horn · L lights · [ ] indicators · P wipers<br>C camera (chase, cabin, front, orbit) · R put car back on road · M minimap · F1 help</div>
+<div id="start"><div id="card">
+  <h1>Drive SUV</h1><p>Two-lane city loop with traffic, pedestrians, buses, weather and day/night.</p>
+  <div class="keys"><b>W</b><span>Accelerate</span><b>S</b><span>Brake / reverse</span><b>A D</b><span>Steer</span><b>C</b><span>Change camera</span>
+  <b>E</b><span>Engine on / off</span><b>B</b><span>Handbrake</span><b>H</b><span>Horn (hold)</span><b>L</b><span>Headlights</span>
+  <b>[ ]</b><span>Indicators</span><b>P</b><span>Wipers</span><b>R</b><span>Reset onto road</span><b>Esc</b><span>Pause / exit</span></div>
+  <p>Start the engine (<b>E</b>) and release the handbrake (<b>B</b>) before you drive. Score starts at 1000: overtakes and clean loops earn points; accidents, pedestrian warnings, fines and repairs cost points. Refuel at the ⛽ stations; repair at the 🔧 garages (stop inside for 3 s).</p>
+  <div id="loading">Loading world…</div>
+  <button id="go" disabled>Loading…</button>
+  <div class="small desk">Orbit view: drag with the mouse, scroll to zoom. Esc = pause / exit menu.</div><div class="small tchint">Touch: ◀ ▶ steer, GAS / BRAKE on the right, small buttons for engine, handbrake, lights, horn, camera… Use ☰ (top right) to pause or exit. Landscape works best.</div>
+</div></div>
+<script src="three.min.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body></html>
