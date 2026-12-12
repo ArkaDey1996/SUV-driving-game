@@ -5,7 +5,7 @@ A browser-based SUV driving game built with JavaScript and Three.js.
 ## Play
 
 Play the game here:  
-https://ArkaDey1996.github.io/SUV-driving-game/
+https://arkadey1996.github.io/SUV-driving-game/
 
 ## Run locally
 
