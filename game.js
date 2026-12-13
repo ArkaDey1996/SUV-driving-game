@@ -174,6 +174,12 @@ const Snd = (() => {
       if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = Snd.noise; const g = ac.createGain();
       g.gain.setValueAtTime(clamp(k, 0.15, 1) * 0.8, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); s.connect(g); g.connect(Snd.master); s.start(t, 0, 0.55);
     },
+    honk(kind, dist) {
+      if (!ac) return; const v = Math.pow(clamp(1 - dist / 90, 0, 1), 1.5) * 0.28; if (v < 0.01) return;
+      const f = { bus: [235, 300], truck: [250, 320], bike: [760, 960], auto: [620, 780], car: [420, 520] }[kind] || [420, 520], t = ac.currentTime, g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.03); g.gain.setValueAtTime(v, t + 0.38); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45); g.connect(Snd.master);
+      for (const fr of f) { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = fr; const og = ac.createGain(); og.gain.value = 0.5; o.connect(og); og.connect(g); o.start(t); o.stop(t + 0.5); }
+    },
     beep(f) {
       if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f || 900; o.type = 'sine';
       g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g); g.connect(Snd.master); o.start(t); o.stop(t + 0.22);
@@ -370,9 +376,14 @@ function conflict(c, lane, tm, tol) { // would the lane be blocked during tm sec
   return false;
 }
 
-function laneFree(c, lane) {
-  for (const o of OB) { if (o.ref === c) continue; if (Math.abs(o.lat - lane) < 1.5 && Math.abs(wrapd(o.s - c.s, RL)) < (o.L + c.L) / 2 + 2) return false; }
+function laneFree(c, lane, tol) {
+  tol = tol || 1.5;
+  for (const o of OB) { if (o.ref === c) continue; if (Math.abs(o.lat - lane) < tol && Math.abs(wrapd(o.s - c.s, RL)) < (o.L + c.L) / 2 + 2) return false; }
   return true;
+}
+function pedQueue(c) { // is a pedestrian crossing in use within 70 m ahead?
+  for (const g of groups) { if (g.state !== 'cross' && g.state !== 'wait') continue; const ds = wrapd((g.s - c.s) * c.d, RL); if (ds > -8 && ds < 70) return true; }
+  return false;
 }
 function thinkCar(c, dt) {
   const d = c.d, own = d * 1.75;
@@ -386,7 +397,7 @@ function thinkCar(c, dt) {
       if (dse > -4 && dse < 100 && (c.d === e.d || e.mode === 'over' || true)) need = true;
     }
     if (need) { c.yield = true; c.yieldT = 1.6; } else if (c.yield) { c.yieldT -= dt; if (c.yieldT <= 0) c.yield = false; }
-    if (c.yield && c.mode === 'drive' && Math.abs(c.lat - own) <= 0.6) { if (laneFree(c, d * 2.7)) c.latT = d * 2.7; v0 = Math.abs(c.latT - c.lat) > 0.35 ? 1.4 : 0.6; }
+    if (c.yield && c.mode === 'drive' && Math.abs(c.lat - own) <= 0.6) { if (laneFree(c, d * 2.7, 0.8)) c.latT = d * 2.7; v0 = Math.abs(c.latT - c.lat) > 0.35 ? 1.4 : 0.6; }
     else if (c.yield && c.mode === 'yieldlane') { v0 = 0.6; }
     else if (!c.yield && Math.abs(c.latT) > 2.5 && c.mode === 'drive' && laneFree(c, own)) c.latT = own;
   }
@@ -416,15 +427,16 @@ function thinkCar(c, dt) {
   let lead = null, gap = 1e9;
   for (const o of OB) {
     if (o.ref === c) continue; const ds = wrapd((o.s - c.s) * d, RL); if (ds <= 0 || ds > 120) continue;
+    if (o.ped && c.emerg && ds > 9) continue; // ambulance / fire engine never queue for a crossing: pedestrians clear the road for them
     const thr = c.emerg ? (o.W + c.W) / 2 - 0.2 : (o.W + c.W) / 2 + 0.35;
     if (Math.abs(o.lat - c.lat) < thr || Math.abs(o.lat - c.latT) < thr) { const g = ds - (o.L + c.L) / 2; if (g < gap) { gap = g; lead = o; } }
   }
   // --- overtaking
   if (c.over > 0) c.over -= dt;
-  const laneO = -d * 1.75, ovLane = c.emerg ? 0 : laneO;
+  const laneO = -d * 1.75, ovLane = c.emerg ? ((lead && (lead.player || lead.wreck)) ? laneO : -0.35 * d) : laneO;
   if (c.mode === 'drive' && lead && !lead.ped && !c.yield && c.over <= 0 && Math.abs(c.lat - own) < 0.5 && c.kind !== 'bus'
       && gap < (c.emerg ? 50 : 38) && lead.vs * d < c.vdes - 1.5 && c.stopAt === null) {
-    if (Road.straight(c.s, d, 110)) {
+    if (Road.straight(c.s, d, c.emerg ? 40 : 110)) {
       const rel = Math.max(c.vdes * 1.1 - lead.vs * d, 2.5), tm = (gap + lead.L + c.L + 18) / rel + 1.2;
       if (c.emerg || !conflict(c, laneO, tm, 1.3)) { c.mode = 'over'; c.target = lead.ref; c.latT = ovLane; }
     }
@@ -446,6 +458,12 @@ function thinkCar(c, dt) {
     if (c.mode === 'over' && c.stuck > 2.5) { c.mode = 'drive'; c.latT = own; c.over = 10; c.target = null; }
     if (c.stuck > 22) { c.stuck = 0; if (!c.emerg) respawnCar(c); else parkEmergency(c, false); return; }
   } else c.stuck = 0;
+  if (c.emerg && c.mode === 'drive' && c.stuck > 5 && lead && !conflict(c, laneO, 4, 1.3)) { c.mode = 'over'; c.target = lead.ref; c.latT = laneO; c.stuck = 0; }
+  // drivers stuck in a queue (not at a pedestrian crossing) sound their horn
+  if (!c.emerg && c.kind !== 'police' && c.mode === 'drive' && c.v < 0.3 && lead && !lead.ped && gap < 9 && !c.yield && !pedQueue(c)) {
+    c.qT = (c.qT || 0) + dt;
+    if (c.qT > 4) { c.hornT = (c.hornT === undefined || c.hornT < -50) ? rnd(0, 1.5) : c.hornT - dt; if (c.hornT <= 0) { Snd.honk(c.kind, Math.hypot(c.x - P.x, c.y - P.y)); c.hornT = rnd(3, 6.5); c.honks = (c.honks || 0) + 1; G.stats.honks = (G.stats.honks || 0) + 1; } }
+  } else { c.qT = 0; c.hornT = -99; }
   // --- longitudinal
   let acc;
   if (c.mode === 'fuel' || c.mode === 'dwell') acc = 0;
@@ -562,21 +580,40 @@ for (const id in gm) {
 }
 function nearCrossing(s) { let best = -1, bd = 1e9; WD.crossings.forEach((c, i) => { const d = Math.abs(wrapd(s - c, RL)); if (d < bd) { bd = d; best = i; } }); return [best, bd]; }
 function groupBusy(g) { return g.members.every(w => w.down > 0); }
+function pedBlocked(g, latNext) {
+  for (const o of OB) {
+    if (o.ped) continue;
+    if (Math.abs(wrapd(o.s - g.s, RL)) < o.L / 2 + 1.5 && Math.abs(o.lat - latNext) < o.W / 2 + 0.55) return true;
+  }
+  return false;
+}
 function updGroup(g, dt) {
   if (g.cool > 0) g.cool -= dt;
+  let emNear = false;
+  for (const e of cars) { if (!e.emerg || (e.mode !== 'drive' && e.mode !== 'over')) continue; const dse = wrapd((g.s - e.s) * e.d, RL); if (dse > -6 && dse < 95) { emNear = true; break; } }
+  g.em = emNear;
   if (g.state === 'walk') {
     g.s = (g.s + g.dir * g.v * dt + RL) % RL;
     const [ci, cd] = nearCrossing(g.s);
-    if (g.cool <= 0 && cd < 1.2 && Math.random() < 0.012 * 60 * dt * 6) { g.state = 'wait'; g.cs = ci; g.s = WD.crossings[ci]; g.wait = 0; }
+    if (g.cool <= 0 && cd < 1.2 && !emNear && Math.random() < 0.012 * 60 * dt * 6) { g.state = 'wait'; g.cs = ci; g.s = WD.crossings[ci]; g.wait = 0; }
     else if (cd < 1.2 && g.cool <= 0 && Math.random() < 0.02) g.cool = 12;
   } else if (g.state === 'wait') {
     let clear = true;
     for (const c of cars) { if (c.mode === 'idle') continue; if (c.mode === 'wreck') continue; const ds = Math.abs(wrapd(c.s - g.s, RL)); if (ds < 28 && c.v > 1) clear = false; }
     const pd = Math.abs(wrapd(P.s - g.s, RL)); if (pd < 28 && Math.abs(P.v) > 1) clear = false;
-    g.wait += dt; if (clear || g.wait > 25) { g.state = 'cross'; }
+    g.wait += dt; if ((clear || g.wait > 25) && !emNear) { g.state = 'cross'; }
   } else if (g.state === 'cross') {
-    const tgt = -g.side * FP, step = 1.3 * dt, dl = tgt - g.lat;
-    if (Math.abs(dl) <= step) { g.lat = tgt; g.side = -g.side; g.state = 'walk'; g.cool = 15; } else g.lat += Math.sign(dl) * step;
+    if (emNear) { // an ambulance / fire engine is coming: clear the road quickly towards the nearest kerb
+      const ks = g.lat >= 0 ? 1 : -1, tg = ks * FP, st = 2.6 * dt, dd = tg - g.lat; g.cdir = Math.sign(dd) || 1;
+      g.blocked = pedBlocked(g, g.lat + Math.sign(dd) * 0.9);
+      if (g.blocked) { /* wait for the vehicle to move */ }
+      else if (Math.abs(dd) <= st) { g.lat = tg; g.side = ks; g.state = 'walk'; g.cool = 8; } else g.lat += Math.sign(dd) * st;
+    } else {
+      const tgt = -g.side * FP, step = 1.3 * dt, dl = tgt - g.lat; g.cdir = Math.sign(dl) || 1;
+      g.blocked = pedBlocked(g, g.lat + Math.sign(dl) * 0.9);
+      if (g.blocked) { /* a vehicle is stopped in the way: wait until it has passed */ }
+      else if (Math.abs(dl) <= step) { g.lat = tgt; g.side = -g.side; g.state = 'walk'; g.cool = 15; } else g.lat += Math.sign(dl) * step;
+    }
   }
 }
 const pq = {};
@@ -589,13 +626,13 @@ function placeFigure(w, dt) {
     // group members stand side by side along the road
     s = g.s + off;
     Road.place(s, lat, pq); x = pq.x; y = pq.y;
-    if (g.state === 'cross') hd = Math.atan2(pq.tx * 0 + (-g.side) * pq.tx, 0) , hd = Math.atan2((-g.side) * pq.tx, -(-g.side) * pq.ty);
+    if (g.state === 'cross') { const cd = g.cdir || -g.side; hd = Math.atan2(cd * pq.tx, -cd * pq.ty); }
     else hd = Math.atan2(g.dir * pq.ty, g.dir * pq.tx);
     if (g.state === 'wait') { const nx = -pq.ty * -g.side, ny = pq.tx * -g.side; hd = Math.atan2(ny, nx); }
     w.x = x; w.y = y; w.h = hd;
   }
   const f = w.fig; f.root.position.set(x, y, 0); f.root.rotation.z = hd;
-  const walking = w.down <= 0 && g.state !== 'wait';
+  const walking = w.down <= 0 && g.state !== 'wait' && !(g.state === 'cross' && g.blocked);
   if (w.down > 0) {
     w.lie = Math.min(1, w.lie + dt * 4); f.lay.rotation.y = w.lie * 1.5; f.lay.position.z = 0.15 * w.lie;
     w.down -= dt;
@@ -788,11 +825,17 @@ function afterPlayer(dt) {
     if (cr.ahead === true && !a && Math.abs(rel) < 15 && Math.abs(P.v) > cr.v + 1) { const big = cr.kind === 'bus' || cr.kind === 'truck' || cr.kind === 'firetruck'; addPts(big ? 35 : 25, 'Overtake: ' + cr.kind, 'good'); G.stats.over++; }
     if (Math.abs(rel) < 80) cr.ahead = a; else cr.ahead = null;
   }
-  // stations
-  G.refuelling = false;
-  for (const st of stations) if (Math.hypot(st.x - P.x, st.y - P.y) < 15 && Math.abs(P.v) < 1 && P.fuel < 100) {
-    const add = Math.min(100 - P.fuel, 7 * dt); P.fuel += add; Score.pts -= add * 0.5; G.refuelling = true; P.fuelPaid = (P.fuelPaid || 0) + add;
-    if (!P.engine) {} if (P.fuelPaid > 10) { UI.toast('Refuelled  -' + Math.round(P.fuelPaid * 0.5) + ' pts', 'info'); P.fuelPaid = 0; }
+  // stations: refuelling happens only when the car is stopped inside the pump bay (between the pump islands)
+  G.refuelling = false; G.nearStation = false; G.inBay = false;
+  for (const st of stations) {
+    const dd = Math.hypot(st.x - P.x, st.y - P.y); if (dd < 22) G.nearStation = true;
+    if (dd < 3.2) {
+      G.inBay = true;
+      if (Math.abs(P.v) < 1 && P.fuel < 100) {
+        const add = Math.min(100 - P.fuel, 7 * dt); P.fuel += add; Score.pts -= add * 0.5; G.refuelling = true; P.fuelPaid = (P.fuelPaid || 0) + add;
+        if (P.fuelPaid > 10) { UI.toast('Refuelled  -' + Math.round(P.fuelPaid * 0.5) + ' pts', 'info'); P.fuelPaid = 0; }
+      }
+    }
   }
   if (!G.refuelling && P.fuelPaid > 0.5) { UI.toast('Refuelled  -' + Math.round(P.fuelPaid * 0.5) + ' pts', 'info'); P.fuelPaid = 0; }
   // garages
@@ -950,7 +993,7 @@ function drawMirrors() {
   // setViewport/setScissor take CSS pixels (three multiplies by the pixel ratio itself)
   const W = window.innerWidth, H = window.innerHeight;
   const mw = Math.round(W * (IS_TOUCH ? 0.17 : 0.22)), mh = Math.round(mw * 180 / 320), y = Math.round(H * (IS_TOUCH ? 0.5 : 0.34));
-  const xs = [Math.round(W * 0.015), W - mw - Math.round(W * 0.015)];
+  const pad = IS_TOUCH ? 62 : Math.round(W * 0.015), xs = [pad, W - mw - pad];
   renderer.autoClear = false; renderer.setScissorTest(true);
   for (let i = 0; i < 2; i++) {
     renderer.setViewport(xs[i], y, mw, mh); renderer.setScissor(xs[i], y, mw, mh); quad.material = quadMats[i]; renderer.clear(true, true, false); renderer.render(quadScene, quadCam);
@@ -1006,6 +1049,7 @@ function hud(dt) {
   else if (G.alert.txtT > 0) { txt = G.alert.txt; cls = 'warn'; }
   else if (emergencyNear > 0) { txt = '🚨 EMERGENCY VEHICLE BEHIND – GIVE WAY'; cls = 'warn'; }
   else if (P.fuel < 20 && blink) { txt = '⛽ LOW FUEL'; cls = 'warn'; }
+  else if (G.nearStation && !G.inBay && P.fuel < 99 && Math.abs(P.v) < 8) { txt = '⛽ Fuel station: drive between the pumps and stop to refuel'; cls = 'info'; }
   else if (!P.engine && P.fuel > 0) { txt = 'Press E to start the engine' + (P.hb ? ', B to release handbrake' : ''); cls = 'info'; }
   else if (P.hb) { txt = 'Handbrake is on – press B'; cls = 'info'; }
   E.alert.textContent = txt; E.alert.className = txt ? cls : 'hidden';
@@ -1075,6 +1119,7 @@ function endGame() {
 }
 $('menuBtn').addEventListener('click', () => { Snd.init(); togglePause(true); });
 $('resume').addEventListener('click', () => togglePause(false));
+if ($('mapBtn')) $('mapBtn').addEventListener('click', () => action('KeyM'));
 $('endBtn').addEventListener('click', endGame);
 $('again').addEventListener('click', () => location.reload());
 $('gfx').addEventListener('click', () => { Q.level = (Q.level + 2) % 3; applyQuality(); });
@@ -1104,6 +1149,7 @@ function frame(now) {
 $('go').addEventListener('click', () => { $('start').classList.add('hidden'); G.started = true; Snd.init(); last = performance.now(); });
 $('loading').classList.add('hidden'); $('go').disabled = false; $('go').textContent = 'Start driving';
 applyQuality();
+if (IS_TOUCH) document.body.classList.add('nomini');
 if (IS_TOUCH) $('helpTouch') && ($('helpTouch').classList.remove('hidden'));
 // seed visuals
 step(1 / 60); render();

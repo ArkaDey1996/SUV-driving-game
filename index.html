@@ -26,7 +26,7 @@
 #dmgBar{background:#ff7a45}#fuelBar{background:#ffcf4a}#fuelBar.low{background:#ff3b3b}
 .row{display:flex;justify-content:space-between;font-size:12px;color:#aab8cc;align-items:center}#fIc{font-size:14px;opacity:.5}#fIc.on{opacity:1;color:#ff3b3b;text-shadow:0 0 8px #f00}#fIc.off{opacity:.15;color:#ff3b3b}
 #top{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:5;pointer-events:none}
-.pill{background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 16px;font-size:15px;backdrop-filter:blur(4px)}
+.pill{white-space:nowrap;background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 16px;font-size:15px;backdrop-filter:blur(4px)}
 #pts{font-weight:700;color:#ffd35a;font-variant-numeric:tabular-nums}
 #alert{position:fixed;top:68px;left:50%;transform:translateX(-50%);padding:9px 22px;border-radius:10px;font-weight:700;letter-spacing:.5px;z-index:6;pointer-events:none}
 #alert.warn{background:rgba(190,30,30,.85)}#alert.police{background:rgba(20,70,200,.88)}#alert.info{background:rgba(20,30,48,.8);font-weight:500}
@@ -51,22 +51,28 @@ body.nomini #mini{display:none}
 .card2 button:hover{background:#38507a}.card2 button.danger{background:#b3321f}.card2 button.danger:hover{background:#d4402a}
 #stats{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px;text-align:left}#stats div{display:flex;justify-content:space-between;gap:30px;border-bottom:1px solid #24334a;padding:4px 0}#stats b{color:#ffd35a}
 #touch{display:none;position:fixed;inset:0;z-index:8;pointer-events:none}
-body.touch #touch{display:block}#touch button{pointer-events:auto;touch-action:none;border:1px solid rgba(255,255,255,.28);background:rgba(10,16,26,.55);color:#fff;border-radius:14px;font-weight:700;backdrop-filter:blur(3px);-webkit-tap-highlight-color:transparent}
-#touch button.act{background:rgba(255,255,255,.35)}
-#touch .pad{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:12px}
-#touch .left{left:max(14px,env(safe-area-inset-left))}#touch .right{right:max(14px,env(safe-area-inset-right));flex-direction:column}
-#touch .big{width:86px;height:86px;font-size:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}#touch .big small{font-size:10px;letter-spacing:1px;margin-top:2px}
-#touch .gas{background:rgba(30,140,70,.55)}#touch .brk{background:rgba(190,45,35,.55)}
-#touch .mid{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(5,56px);gap:6px}
-#touch .mid button{height:40px;font-size:10px;line-height:1.1;padding:0}
-@media (orientation:portrait){#touch .mid{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 190px)}}
+body.touch #touch{display:block}
+#touch button{pointer-events:auto;touch-action:none;border:1px solid rgba(255,255,255,.2);background:rgba(10,16,26,.3);color:#fff;border-radius:12px;font-weight:700;-webkit-tap-highlight-color:transparent;padding:0;line-height:1.05}
+#touch button.act{background:rgba(255,255,255,.4)}#touch button small{display:block;font-size:8px;font-weight:500;opacity:.8}
+#touch .pad{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end}
+#touch .left{left:max(66px,env(safe-area-inset-left))}#touch .right{right:max(66px,env(safe-area-inset-right))}
+#touch .big{width:58px;height:58px;font-size:22px}#touch .gas{width:68px;height:68px;background:rgba(30,140,70,.38)}#touch .brk{background:rgba(190,45,35,.38)}
+#touch .col{position:absolute;display:flex;flex-direction:column;gap:5px;width:46px}
+#touch .col button{height:34px;font-size:10px}
+#touch .cl{left:max(8px,env(safe-area-inset-left));top:96px}#touch .cr{right:max(8px,env(safe-area-inset-right));top:64px}
+@media (max-height:380px){#touch .col button{height:30px;font-size:9px}#touch .col{gap:4px}#touch .cl{top:88px}#touch .big{width:52px;height:52px}#touch .gas{width:62px;height:62px}}
 body.touch #hudL{left:8px;top:8px;bottom:auto;transform:scale(.6);transform-origin:top left}
 body.touch #top{top:6px;left:60%;transform:translateX(-50%) scale(.85)}
 body.touch #mini{width:90px;height:90px;right:8px;bottom:auto;top:60px}
-body.touch #toasts{top:156px;right:8px;width:200px}body.touch .toast{font-size:12px;padding:5px 8px}
+body.touch #toasts{top:92px;left:50%;right:auto;transform:translateX(-50%);width:240px;align-items:center}body.touch .toast{font-size:12px;padding:5px 8px}
 body.touch #alert{top:50px;font-size:13px;padding:6px 14px}body.touch #fps,body.touch #help{display:none}
-body.touch #garage{top:90px;font-size:13px}
+body.touch #garage{top:136px;font-size:13px}
 @media (max-width:700px){#card{padding:18px 20px;margin:10px}.keys{display:none}.desk{display:none}}
+@media (max-width:560px) and (orientation:portrait){
+body.touch #hudL{transform:scale(.52)}body.touch #top{top:70px;left:50%}
+body.touch #alert{top:112px;font-size:12px;max-width:78vw;text-align:center}body.touch #toasts{top:150px}body.touch #garage{top:112px}
+#touch .left{left:8px}#touch .right{right:8px}#touch .big{width:52px;height:52px}#touch .gas{width:60px;height:60px}
+#touch .cl{top:120px}#touch .cr{top:70px}}
 body:not(.touch) .tchint{display:none}
 </style></head>
 <body>
@@ -84,12 +90,12 @@ body:not(.touch) .tchint{display:none}
 <canvas id="mini" width="170" height="170"></canvas>
 <button id="menuBtn" title="Menu (Esc)">☰</button>
 <div id="touch">
+ <div class="col cl"><button data-tap="KeyE">ENG<small>start</small></button><button data-tap="KeyB">HAND<small>brake</small></button><button data-tap="KeyL">LIGHT</button><button data-hold="KeyH">HORN</button></div>
+ <div class="col cr"><button data-tap="KeyC">CAM</button><button data-tap="BracketLeft">◀<small>ind</small></button><button data-tap="BracketRight">▶<small>ind</small></button><button data-tap="KeyP">WIPE</button><button data-tap="KeyR">RESET</button></div>
  <div class="pad left"><button data-hold="KeyA" class="big">◀</button><button data-hold="KeyD" class="big">▶</button></div>
- <div class="pad right"><button data-hold="KeyW" class="big gas">▲<small>GAS</small></button><button data-hold="KeyS" class="big brk">▼<small>BRAKE</small></button></div>
- <div class="mid"><button data-tap="KeyE">ENGINE</button><button data-tap="KeyB">HAND<br>BRAKE</button><button data-tap="KeyL">LIGHTS</button><button data-hold="KeyH">HORN</button><button data-tap="KeyC">CAMERA</button>
-  <button data-tap="BracketLeft">◀<br>INDIC</button><button data-tap="BracketRight">INDIC<br>▶</button><button data-tap="KeyP">WIPER</button><button data-tap="KeyR">RESET<br>CAR</button><button data-tap="KeyM">MAP</button></div>
+ <div class="pad right"><button data-hold="KeyS" class="big brk">▼</button><button data-hold="KeyW" class="big gas">▲</button></div>
 </div>
-<div id="pause" class="hidden"><div class="card2"><h2>Paused</h2><button id="resume">Resume</button><button id="gfx">Graphics: High</button><button id="fsBtn">Fullscreen</button><button id="endBtn" class="danger">End game</button></div></div>
+<div id="pause" class="hidden"><div class="card2"><h2>Paused</h2><button id="resume">Resume</button><button id="gfx">Graphics: High</button><button id="fsBtn">Fullscreen</button><button id="mapBtn">Minimap on / off</button><button id="endBtn" class="danger">End game</button></div></div>
 <div id="end" class="hidden"><div class="card2"><h2>Game over – thanks for playing!</h2><div id="stats"></div><button id="again">Play again</button></div></div>
 <div class="mir" id="mirL"></div><div class="mir" id="mirR"></div>
 <div id="help" class="hidden"><b>Controls</b><br>W / S – accelerate / brake &amp; reverse &nbsp; A / D – steer<br>E engine · B handbrake · H horn · L lights · [ ] indicators · P wipers<br>C camera (chase, cabin, front, orbit) · R put car back on road · M minimap · F1 help</div>
